@@ -1,5 +1,6 @@
-use std::path::PathBuf;
-use std::process::Command;
+use std::os::windows::process::CommandExt;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use windows::Win32::Foundation::{BOOL, HWND, LPARAM};
 use windows::Win32::System::Threading::GetCurrentProcessId;
@@ -7,6 +8,8 @@ use windows::Win32::UI::WindowsAndMessaging::{
     EnumWindows, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
     IsWindowVisible, SetForegroundWindow, ShowWindow, SW_RESTORE, SW_SHOW,
 };
+
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 struct WindowSearchState {
     self_pid: u32,
@@ -33,7 +36,10 @@ unsafe extern "system" fn enum_windows_proc(hwnd: HWND, lparam: LPARAM) -> BOOL 
     }
 
     let title = String::from_utf16_lossy(&buf[..len as usize]);
-    if title == "AlphesBoots" || title.starts_with("AlphesBoots —") || title.starts_with("AlphesBoots -") {
+    if title == "AlphesBoots"
+        || title.starts_with("AlphesBoots —")
+        || title.starts_with("AlphesBoots -")
+    {
         state.found_hwnd = Some(hwnd);
         return BOOL(0); // Stop enumeration
     }
@@ -71,13 +77,32 @@ pub fn focus_existing_ui_window() -> bool {
     }
 }
 
-/// Resolves sibling `alphes-ui.exe` next to `alphes-tray.exe`, with dev-workspace
-/// fallbacks when launched from Cargo's `target/{debug,release}` directory.
-pub fn locate_ui_executable() -> Option<PathBuf> {
-    let current_exe = std::env::current_exe().ok()?;
+fn is_standalone_tray_exe(exe_path: &Path) -> bool {
+    exe_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .map(|name| name.eq_ignore_ascii_case("alphes-tray.exe"))
+        .unwrap_or(false)
+}
+
+/// Determines which executable and arguments should be spawned to open the dashboard UI:
+/// - In single-file multi-mode (`AlphesBoots.exe --tray`, i.e., any exe name other than
+///   `alphes-tray.exe`): re-spawns `current_exe` with `["--ui"]`.
+/// - In standalone `alphes-tray.exe` mode: locates sibling `alphes-ui.exe` (with dev fallback).
+fn resolve_ui_launch_target(current_exe: &Path) -> Option<(PathBuf, Vec<&'static str>)> {
+    if !is_standalone_tray_exe(current_exe) {
+        return Some((current_exe.to_path_buf(), vec!["--ui"]));
+    }
+
+    locate_sibling_ui_executable(current_exe).map(|path| (path, Vec::new()))
+}
+
+/// Resolves sibling `alphes-ui.exe` next to standalone `alphes-tray.exe`, with
+/// dev-workspace fallbacks when launched from Cargo's `target/{debug,release}` directory.
+fn locate_sibling_ui_executable(current_exe: &Path) -> Option<PathBuf> {
     let exe_dir = current_exe.parent()?;
 
-    // 1. Sibling binary in portable distribution folder (primary path)
+    // 1. Sibling binary in portable distribution folder
     let sibling = exe_dir.join("alphes-ui.exe");
     if sibling.is_file() {
         return Some(sibling);
@@ -125,20 +150,55 @@ pub fn locate_ui_executable() -> Option<PathBuf> {
     None
 }
 
-/// Focuses an existing `AlphesBoots` UI window if open; otherwise spawns sibling
-/// `alphes-ui.exe` if present. Never fails fatally if the UI binary is absent.
-pub fn open_or_focus_ui() -> bool {
+/// Focuses an existing `AlphesBoots` UI window if open; otherwise spawns the UI:
+/// - In unified single-file `AlphesBoots.exe` mode: spawns `current_exe() --ui`
+///   detached with clean null stdio.
+/// - In standalone `alphes-tray.exe` mode: spawns sibling `alphes-ui.exe` if present.
+///
+/// Never fails fatally if no UI executable is available.
+pub fn launch_or_focus_ui() -> bool {
     if focus_existing_ui_window() {
         return true;
     }
 
-    if let Some(ui_path) = locate_ui_executable() {
-        let mut cmd = Command::new(&ui_path);
-        if let Some(parent) = ui_path.parent() {
-            cmd.current_dir(parent);
-        }
-        return cmd.spawn().is_ok();
+    let Ok(current_exe) = std::env::current_exe() else {
+        return false;
+    };
+
+    let Some((exe_path, args)) = resolve_ui_launch_target(&current_exe) else {
+        return false;
+    };
+
+    let mut cmd = Command::new(&exe_path);
+    cmd.args(&args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW);
+    if let Some(parent) = exe_path.parent() {
+        cmd.current_dir(parent);
     }
 
-    false
+    cmd.spawn().is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn merged_single_exe_resolves_to_self_with_ui_flag() {
+        let path = PathBuf::from(r"C:\Tools\AlphesBoots.exe");
+        let (target, args) =
+            resolve_ui_launch_target(&path).expect("single exe should always resolve");
+        assert_eq!(target, path);
+        assert_eq!(args, vec!["--ui"]);
+    }
+
+    #[test]
+    fn standalone_tray_exe_is_detected_case_insensitively() {
+        assert!(is_standalone_tray_exe(Path::new(r"C:\app\alphes-tray.exe")));
+        assert!(is_standalone_tray_exe(Path::new(r"C:\app\ALPHES-TRAY.EXE")));
+        assert!(!is_standalone_tray_exe(Path::new(r"C:\app\AlphesBoots.exe")));
+    }
 }

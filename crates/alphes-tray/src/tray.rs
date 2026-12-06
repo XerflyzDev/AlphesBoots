@@ -172,7 +172,7 @@ impl TrayContext {
             }
         }
         self.last_ui_launch = Some(now);
-        let _ = ui_launcher::open_or_focus_ui();
+        let _ = ui_launcher::launch_or_focus_ui();
     }
 
     fn show_context_menu(&mut self, hwnd: HWND) {

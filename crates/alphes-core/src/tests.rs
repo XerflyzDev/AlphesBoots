@@ -418,6 +418,10 @@ fn denylist_blocks_all_anticheat_os_defender_drivers_and_cannot_be_bypassed() {
         "System",
         "NVDisplay.Container.exe",
         "RadeonSoftware.exe",
+        "AlphesBoots.exe",
+        "alphesboots.exe",
+        "ALPHESBOOTS.EXE",
+        "AlphesBoots-v0.1.1.exe",
         "alphes-tray.exe",
         "alphes-ui.exe",
     ];

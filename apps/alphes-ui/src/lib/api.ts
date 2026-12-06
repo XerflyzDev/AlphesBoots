@@ -107,7 +107,7 @@ function createInitialMockStatus(): BoostStatus {
         after: "Unchanged (Standard User)",
         verified_restored: null,
         detail:
-          "Run alphes-tray.exe as Administrator to allow temporary WSearch/BITS pause (StartType never modified).",
+          "Run AlphesBoots.exe as Administrator to allow temporary WSearch/BITS pause (StartType never modified).",
         affected_count: 0,
         timestamp_unix_ms: now - 45_000,
       },

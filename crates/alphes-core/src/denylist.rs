@@ -116,6 +116,10 @@ const HARDCODED_DENYLIST_EXACT: &[&str] = &[
     "igfxcuiservice.exe",
     "igcctray.exe",
     "oneapp.igcc.winservice.exe",
+    // Self / AlphesBoots binaries
+    "alphesboots.exe",
+    "alphes-tray.exe",
+    "alphes-ui.exe",
 ];
 
 /// Lowercase image-name prefixes permanently protected (anti-cheat families & AlphesBoots itself).
@@ -130,6 +134,7 @@ const HARDCODED_DENYLIST_PREFIXES: &[&str] = &[
     "eaanticheat",
     "eajavelin",
     "alphes-",
+    "alphesboots",
 ];
 
 /// Human-readable summary of permanently protected process groups for UI transparency.
@@ -138,7 +143,7 @@ pub fn protected_denylist_summary() -> Vec<String> {
         "Anti-Cheat: Vanguard (vgc/vgtray), EAC, BattlEye, Ricochet, FACEIT, EA Javelin".to_string(),
         "Windows Security: Defender (MsMpEng), SecurityHealthService, SmartScreen".to_string(),
         "Critical OS & Session 0: csrss, lsass, dwm, explorer, audiodg, svchost, Session 0 PIDs".to_string(),
-        "GPU Drivers & Self: NVIDIA / AMD / Intel containers, alphes-*".to_string(),
+        "GPU Drivers & Self: NVIDIA / AMD / Intel containers, AlphesBoots.exe, alphes-*".to_string(),
         "Live Session Guards: Active Foreground Window + Active WASAPI Audio Streams".to_string(),
     ]
 }

@@ -1,6 +1,6 @@
 use std::fs::OpenOptions;
 use std::io::{BufRead, BufReader, ErrorKind, Read, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::thread;
 use std::time::Duration;
@@ -32,8 +32,8 @@ impl std::fmt::Display for PipeError {
     }
 }
 
-/// Sends a single newline-delimited JSON IPC request to `alphes-tray.exe` over
-/// `\\.\pipe\AlphesBoots.Control.v1` and reads back one `IpcResponse` frame.
+/// Sends a single newline-delimited JSON IPC request to the `AlphesBoots.exe --tray`
+/// daemon over `\\.\pipe\AlphesBoots.Control.v1` and reads back one `IpcResponse` frame.
 pub fn send_request(request: &IpcRequest) -> Result<IpcResponse, PipeError> {
     let payload = encode_json_line(request)
         .map_err(|e| PipeError::Protocol(format!("Failed to serialize IPC request: {e}")))?;
@@ -96,30 +96,21 @@ fn open_pipe_with_busy_retry() -> Result<std::fs::File, PipeError> {
     )))
 }
 
-/// Sends an IPC request, automatically attempting to launch sibling `alphes-tray.exe --background`
-/// if the Named Pipe is not yet active.
+/// Sends an IPC request, automatically launching `std::env::current_exe() --tray`
+/// if the background tray daemon is not yet listening on the Named Pipe.
 pub fn ensure_tray_and_send(request: &IpcRequest) -> Result<IpcResponse, String> {
     match send_request(request) {
         Ok(resp) => Ok(resp),
         Err(PipeError::NotFound(initial_err)) => {
-            let Some(tray_exe) = locate_tray_executable() else {
-                return Err(format!(
-                    "{initial_err}. Could not find sibling alphes-tray.exe to auto-launch."
-                ));
-            };
+            if !alphes_tray::is_tray_already_running() {
+                spawn_self_tray()?;
+            }
 
-            spawn_tray_background(&tray_exe).map_err(|spawn_err| {
-                format!(
-                    "Failed to auto-launch {}: {spawn_err}",
-                    tray_exe.display()
-                )
-            })?;
-
-            // Wait briefly for alphes-tray.exe to initialize its FILE_FLAG_FIRST_PIPE_INSTANCE pipe.
-            const STARTUP_ATTEMPTS: u32 = 16;
+            // Wait briefly for the `--tray` daemon to initialize its FILE_FLAG_FIRST_PIPE_INSTANCE pipe.
+            const STARTUP_ATTEMPTS: u32 = 20;
             let mut last_err = initial_err;
             for _ in 0..STARTUP_ATTEMPTS {
-                thread::sleep(Duration::from_millis(150));
+                thread::sleep(Duration::from_millis(125));
                 match send_request(request) {
                     Ok(resp) => return Ok(resp),
                     Err(err) => {
@@ -129,79 +120,30 @@ pub fn ensure_tray_and_send(request: &IpcRequest) -> Result<IpcResponse, String>
             }
 
             Err(format!(
-                "Launched {} --background, but Named Pipe did not become ready in time ({last_err})",
-                tray_exe.display()
+                "Started AlphesBoots.exe --tray, but Named Pipe did not become ready in time ({last_err})"
             ))
         }
         Err(err) => Err(err.to_string()),
     }
 }
 
-/// Resolves sibling `alphes-tray.exe` next to `alphes-ui.exe`, with dev-workspace
-/// fallbacks when launched from Cargo's `target/{debug,release}` directories.
-pub fn locate_tray_executable() -> Option<PathBuf> {
-    let mut candidates: Vec<PathBuf> = Vec::new();
-
-    if let Ok(current_exe) = std::env::current_exe() {
-        if let Some(exe_dir) = current_exe.parent() {
-            // 1. Portable distribution folder: alphes-tray.exe directly beside alphes-ui.exe
-            candidates.push(exe_dir.join("alphes-tray.exe"));
-
-            // 2. Development workspace layout: walk ancestors checking target/{profile}/alphes-tray.exe
-            let preferred_profile = exe_dir
-                .file_name()
-                .and_then(|s| s.to_str())
-                .filter(|&p| p == "debug" || p == "release")
-                .unwrap_or("release");
-            let alt_profile = if preferred_profile == "debug" {
-                "release"
-            } else {
-                "debug"
-            };
-
-            for ancestor in exe_dir.ancestors().skip(1).take(6) {
-                candidates.push(
-                    ancestor
-                        .join("target")
-                        .join(preferred_profile)
-                        .join("alphes-tray.exe"),
-                );
-                candidates.push(
-                    ancestor
-                        .join("target")
-                        .join(alt_profile)
-                        .join("alphes-tray.exe"),
-                );
-            }
-        }
-    }
-
-    // 3. Compile-time workspace fallback (useful during `cargo tauri dev` / local tests)
-    let manifest_workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
-    candidates.push(
-        manifest_workspace
-            .join("target")
-            .join("release")
-            .join("alphes-tray.exe"),
-    );
-    candidates.push(
-        manifest_workspace
-            .join("target")
-            .join("debug")
-            .join("alphes-tray.exe"),
-    );
-
-    candidates.into_iter().find(|path| path.is_file())
+/// Resolves the current executable path for self-spawning `--tray` mode in our
+/// single-file multi-mode `AlphesBoots.exe` architecture.
+pub fn resolve_self_exe() -> Result<PathBuf, String> {
+    std::env::current_exe()
+        .map_err(|e| format!("Failed to resolve current AlphesBoots executable path: {e}"))
 }
 
-fn spawn_tray_background(tray_exe: &Path) -> Result<(), String> {
-    let mut cmd = Command::new(tray_exe);
-    cmd.arg("--background")
+/// Spawns `std::env::current_exe()` with `["--tray"]` detached with `CREATE_NO_WINDOW`.
+pub fn spawn_self_tray() -> Result<(), String> {
+    let self_exe = resolve_self_exe()?;
+    let mut cmd = Command::new(&self_exe);
+    cmd.arg("--tray")
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
 
-    if let Some(parent) = tray_exe.parent() {
+    if let Some(parent) = self_exe.parent() {
         cmd.current_dir(parent);
     }
 
@@ -212,7 +154,7 @@ fn spawn_tray_background(tray_exe: &Path) -> Result<(), String> {
 
     cmd.spawn()
         .map(|_| ())
-        .map_err(|e| e.to_string())
+        .map_err(|e| format!("Failed to launch {} --tray: {e}", self_exe.display()))
 }
 
 #[cfg(test)]
@@ -230,7 +172,8 @@ mod tests {
     }
 
     #[test]
-    fn locate_tray_executable_does_not_panic() {
-        let _ = locate_tray_executable();
+    fn resolve_self_exe_points_to_existing_binary() {
+        let exe = resolve_self_exe().expect("current_exe should resolve");
+        assert!(exe.is_file());
     }
 }

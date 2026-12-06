@@ -1,5 +1,7 @@
 mod pipe_client;
 
+pub use pipe_client::spawn_self_tray;
+
 use alphes_ipc::{
     AdvisorItem, BoostStatus, HardwareProfile, IpcRequest, IpcResponse, UserConfig,
 };

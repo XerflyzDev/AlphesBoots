@@ -178,16 +178,16 @@ export const STRINGS: Record<Lang, Copy> = {
       pid: "PID",
       retry: "เชื่อมต่อใหม่",
       retrying: "กำลังเชื่อมต่อ...",
-      disconnectedTitle: "ไม่สามารถเชื่อมต่อ alphes-tray.exe ได้",
+      disconnectedTitle: "ไม่สามารถเชื่อมต่อ System Tray Engine ได้",
       disconnectedBody:
-        "ระบบพยายามเปิด alphes-tray.exe อัตโนมัติแล้วแต่ยังเชื่อม Named Pipe ไม่สำเร็จ ตรวจสอบว่าไฟล์ alphes-tray.exe อยู่ในโฟลเดอร์เดียวกันแล้วกดลองใหม่",
+        "ระบบพยายามเริ่มโหมดเบื้องหลังของ AlphesBoots.exe (--tray) อัตโนมัติแล้วแต่ยังเชื่อม Named Pipe ไม่สำเร็จ กรุณากดลองเชื่อมต่อใหม่",
       previewBanner:
-        "กำลังแสดงข้อมูลจำลองในเบราว์เซอร์ (เปิดผ่าน alphes-ui.exe เพื่อสั่งงาน Named Pipe จริง)",
+        "กำลังแสดงข้อมูลจำลองในเบราว์เซอร์ (เปิดผ่าน AlphesBoots.exe เพื่อสั่งงาน Named Pipe จริง)",
     },
     footer: {
       ephemeralNotice:
-        "ปิดหน้าต่างนี้ = ออกจาก UI ทันที (0 MB RAM · 0 MB VRAM ระหว่างเล่นเกม)",
-      trayStatus: "alphes-tray ทำงานเงียบใน Tray (~1.8 MB RAM)",
+        "ปิดหน้าต่างนี้ = ย่อไปทำงานเงียบใน System Tray (0 MB VRAM · ปิด WebView2 จริง)",
+      trayStatus: "ทำงานเบื้องหลังใน Tray (~2 MB RAM)",
       hotkeyLabel: "คีย์ลัด",
     },
     dashboard: {
@@ -384,16 +384,16 @@ export const STRINGS: Record<Lang, Copy> = {
       pid: "PID",
       retry: "Retry",
       retrying: "Connecting...",
-      disconnectedTitle: "Unable to connect to alphes-tray.exe",
+      disconnectedTitle: "Unable to connect to the Tray Engine",
       disconnectedBody:
-        "Auto-launching alphes-tray.exe did not respond on the Named Pipe. Verify alphes-tray.exe is in the same folder and click Retry.",
+        "Auto-starting the background AlphesBoots.exe (--tray) daemon did not respond on the Named Pipe. Click Retry to reconnect.",
       previewBanner:
-        "Showing simulated preview data in browser (launch via alphes-ui.exe to connect to the live Named Pipe).",
+        "Showing simulated preview data in browser (launch via AlphesBoots.exe to connect to the live Named Pipe).",
     },
     footer: {
       ephemeralNotice:
-        "Closing exits UI completely (0 MB RAM · 0 MB VRAM in-game)",
-      trayStatus: "alphes-tray stays in system tray (~1.8 MB RAM)",
+        "Closing minimizes to System Tray with true WebView2 exit (0 MB VRAM in-game)",
+      trayStatus: "Runs silently in Tray (~2 MB RAM)",
       hotkeyLabel: "Hotkey",
     },
     dashboard: {

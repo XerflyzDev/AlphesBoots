@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2021"
 description = "AlphesBoots pure Win32 system tray, global hotkey, WASAPI audio guard, and hardened Named Pipe controller"
 
+[lib]
+name = "alphes_tray"
+path = "src/lib.rs"
+
 [[bin]]
 name = "alphes-tray"
 path = "src/main.rs"

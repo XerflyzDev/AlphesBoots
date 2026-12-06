@@ -3,7 +3,7 @@
 [package]
 name = "alphes-ui"
 version = "0.1.0"
-description = "AlphesBoots ephemeral Tauri v2 desktop UI (0 MB RAM / 0 MB VRAM in-game)"
+description = "AlphesBoots single-file multi-mode Windows gaming utility (0 MB VRAM in-game)"
 edition = "2021"
 
 [lib]
@@ -11,7 +11,7 @@ name = "alphes_ui_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [[bin]]
-name = "alphes-ui"
+name = "AlphesBoots"
 path = "src/main.rs"
 
 [features]
@@ -23,6 +23,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 alphes-ipc = { path = "../../../crates/alphes-ipc" }
+alphes-tray = { path = "../../../crates/alphes-tray" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri = { version = "2", features = [] }
