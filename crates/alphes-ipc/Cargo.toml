@@ -1,0 +1,9 @@
+[package]
+name = "alphes-ipc"
+version = "0.1.0"
+edition = "2021"
+description = "Shared JSON-over-Named-Pipe IPC protocol and domain types for AlphesBoots"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

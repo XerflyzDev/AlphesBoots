@@ -1,0 +1,38 @@
+# Rust / Cargo build artifacts
+target/
+**/*.rs.bk
+*.pdb
+*.ilk
+*.exp
+
+# Node / Frontend / Vite
+node_modules/
+dist/
+dist-ssr/
+dist-portable/
+*.local
+
+# Tauri build artifacts
+**/src-tauri/target/
+**/src-tauri/gen/schemas/
+**/src-tauri/WixTools/
+*.msi
+*.nsis
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Logs & temporary files
+*.log
+npm-debug.log*
+*.tmp
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+*.swo

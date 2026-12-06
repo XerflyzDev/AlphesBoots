@@ -1,0 +1,16 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/alphes-ipc",
+    "crates/alphes-core",
+    "crates/alphes-tray",
+]
+exclude = [
+    "apps/alphes-ui/src-tauri",
+]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true

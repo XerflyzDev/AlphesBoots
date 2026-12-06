@@ -1,0 +1,128 @@
+@import "tailwindcss";
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-sans/latin-700.css";
+@import "@fontsource/ibm-plex-sans-thai/thai-400.css";
+@import "@fontsource/ibm-plex-sans-thai/thai-500.css";
+@import "@fontsource/ibm-plex-sans-thai/thai-600.css";
+@import "@fontsource/ibm-plex-sans-thai/thai-700.css";
+@import "@fontsource/jetbrains-mono/latin-400.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+@import "@fontsource/jetbrains-mono/latin-600.css";
+
+@theme {
+  --font-sans: "IBM Plex Sans", "IBM Plex Sans Thai", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+
+  /* Reference Palette: Carbon Black, Graphite Navy, Steel Gray, Soft White, Electric Cyan */
+  --color-carbon: #0D0D0D;
+  --color-carbon-elevated: #12161C;
+  --color-navy-deep: #151D27;
+  --color-navy: #1C2633;
+  --color-navy-hover: #233041;
+
+  --color-steel: #7A7A7A;
+  --color-ink-primary: #F5F5F5;
+  --color-ink-secondary: #B4BCC6;
+  --color-ink-muted: #8C95A2;
+
+  --color-cyan: #50EBFF;
+  --color-cyan-hover: #7CF1FF;
+  --color-cyan-soft: #10262D;
+  --color-cyan-border: #1F5B69;
+
+  /* Restrained semantic states strictly for warnings & panic/risk */
+  --color-amber: #F5B749;
+  --color-amber-soft: #261C0E;
+  --color-amber-border: #5E4316;
+  --color-amber-ink: #FCD581;
+
+  --color-crimson: #FF5C6C;
+  --color-crimson-soft: #2A1216;
+  --color-crimson-border: #69242D;
+  --color-crimson-ink: #FFA1AB;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    background-color: var(--color-carbon);
+    color: var(--color-ink-primary);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background-color: rgba(80, 235, 255, 0.25);
+    color: #f5f5f5;
+  }
+
+  input,
+  textarea {
+    caret-color: #50ebff;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  :focus-visible {
+    outline: 2px solid #50ebff;
+    outline-offset: 2px;
+  }
+
+  /* Precision Carbon + Graphite Navy scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #0d0d0d;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #1c2633;
+    border: 2px solid #0d0d0d;
+    border-radius: 2px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #2c3b4f;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes cyan-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.live-dot {
+  animation: cyan-pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+}
