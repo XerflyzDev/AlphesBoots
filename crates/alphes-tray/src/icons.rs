@@ -12,39 +12,19 @@ use windows::Win32::UI::WindowsAndMessaging::{
 const ICON_SIZE: i32 = 32;
 const ICON_USIZE: usize = ICON_SIZE as usize;
 
-/// Brand palette (Carbon Black + Graphite Navy + Steel Gray + Soft White + Electric Cyan).
+/// Official AlphesBoots "Concept 05 — Prism Grid Core" brand palette.
 const CARBON_BLACK: (f32, f32, f32) = (13.0, 13.0, 13.0); // #0D0D0D
+const ACTIVE_BG_TOP: (f32, f32, f32) = (19.0, 51.0, 61.0); // #13333D
+const IDLE_BORDER: (f32, f32, f32) = (38.0, 51.0, 69.0); // #263345 (subtle Graphite Navy edge)
 const GRAPHITE_NAVY: (f32, f32, f32) = (28.0, 38.0, 51.0); // #1C2633
-const IDLE_BORDER: (f32, f32, f32) = (52.0, 68.0, 88.0); // Lifted Graphite Navy hairline
+const ACTIVE_CHAMBER: (f32, f32, f32) = (16.0, 38.0, 45.0); // #10262D
 const STEEL_GRAY: (f32, f32, f32) = (122.0, 122.0, 122.0); // #7A7A7A
 const SOFT_WHITE: (f32, f32, f32) = (245.0, 245.0, 245.0); // #F5F5F5
 const ELECTRIC_CYAN: (f32, f32, f32) = (80.0, 235.0, 255.0); // #50EBFF
-const CYAN_CORE_GLINT: (f32, f32, f32) = (196.0, 248.0, 255.0); // Energized cyan highlight
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum CellKind {
-    Empty,
-    /// Primary blocks of the asymmetric 4x4 modular pixel-block mark.
-    Primary,
-    /// Inner structural bridge cells (illuminated bright cyan when active).
-    Core,
-    /// Detached bottom-right telemetry/accent pixel of the modular mark.
-    Accent,
-    /// Subtle Graphite Navy substrate tile anchoring the geometric matrix.
-    Substrate,
-}
-
-/// Asymmetric 4x4 modular pixel-block brand mark (aligned on exact 4x4 px cells
-/// over [8..24] so 32x32 downscales to exact 2x2 px blocks at 16x16 taskbar DPI).
-const PIXEL_MARK_GRID: [[CellKind; 4]; 4] = [
-    [CellKind::Empty, CellKind::Primary, CellKind::Primary, CellKind::Empty],
-    [CellKind::Primary, CellKind::Core, CellKind::Empty, CellKind::Empty],
-    [CellKind::Empty, CellKind::Core, CellKind::Substrate, CellKind::Empty],
-    [CellKind::Primary, CellKind::Empty, CellKind::Empty, CellKind::Accent],
-];
 
 /// Programmatically generated native Win32 tray icons (zero external asset
-/// dependencies, crisp at 16x16–32x32 on both light and dark Windows 11 taskbars).
+/// dependencies, 4x4 supersampled directly from the Concept 05 — Prism Grid Core
+/// 64x64 vector geometry for crisp 32x32 and 16x16 Windows 11 taskbar legibility).
 pub struct TrayIcons {
     pub idle: HICON,
     pub active: HICON,
@@ -79,77 +59,143 @@ impl Drop for TrayIcons {
     }
 }
 
-/// Renders the 32x32 top-down premultiplied BGRA pixel buffer for the Win32 tray badge:
-/// - **Idle**: Carbon Black (`#0D0D0D`) rounded-square badge with subtle Graphite Navy
-///   border and substrate tile (`#1C2633`), crisp modular pixel-block mark in Soft White
-///   (`#F5F5F5`) + Steel Gray (`#7A7A7A`) accent tile.
-/// - **Boost Active**: Same modular pixel-block mark illuminated in vivid Electric Cyan
-///   (`#50EBFF`) with a bright Electric Cyan perimeter frame and subtle inner glow on
-///   Carbon Black (`#0D0D0D`) for instant Idle vs Active recognition at 16x16 scale.
-fn render_badge_pixels(active: bool) -> Vec<u8> {
-    let mut pixels = vec![0u8; ICON_USIZE * ICON_USIZE * 4];
+/// Evaluates the Concept 05 — Prism Grid Core vector graphic at SVG coordinate
+/// `(sx, sy)` in `[0.0, 64.0] × [0.0, 64.0]`, returning `(r, g, b, alpha)`.
+fn sample_prism_grid_core(sx: f32, sy: f32, active: bool) -> (f32, f32, f32, f32) {
+    // 1. Outer rounded-square badge & perimeter ring
+    //    Idle:   x=1, y=1, w=62, h=62, rx=10, stroke=#263345, stroke-width=2
+    //    Active: x=1.25, y=1.25, w=61.5, h=61.5, rx=10, stroke=#50EBFF, stroke-width=3.2
+    //            (slightly reinforced border width keeps the Electric Cyan ring crisp at 16x16)
+    let (half_extent, outer_half_stroke, inner_half_stroke) = if active {
+        (30.75, 1.25, 1.95)
+    } else {
+        (31.0, 1.0, 1.0)
+    };
+    let sdf = rounded_box_sdf(sx - 32.0, sy - 32.0, half_extent, half_extent, 10.0);
+    if sdf > outer_half_stroke {
+        return (0.0, 0.0, 0.0, 0.0);
+    }
 
-    let border_color = if active { ELECTRIC_CYAN } else { IDLE_BORDER };
-    let border_width = if active { 2.2 } else { 1.6 };
+    // Perimeter stroke band
+    if sdf >= -inner_half_stroke {
+        let border_rgb = if active { ELECTRIC_CYAN } else { IDLE_BORDER };
+        return (border_rgb.0, border_rgb.1, border_rgb.2, 1.0);
+    }
+
+    // Badge canvas background
+    let mut rgb = if active {
+        let t = (sy / 64.0).clamp(0.0, 1.0);
+        lerp_rgb(ACTIVE_BG_TOP, CARBON_BLACK, t)
+    } else {
+        CARBON_BLACK
+    };
+
+    let dx = (sx - 32.0).abs();
+    let dy = (sy - 32.0).abs();
+
+    // 2. Inner chamfered octagonal core well:
+    //    M23 15 H41 L49 23 V41 L41 49 H23 L15 41 V23 Z
+    let in_inner_well = dx <= 17.0 && dy <= 17.0 && (dx + dy) <= 26.0;
+    if in_inner_well {
+        rgb = if active {
+            ACTIVE_CHAMBER
+        } else {
+            lerp_rgb(rgb, GRAPHITE_NAVY, 0.45)
+        };
+    }
+
+    // 3. Bold Soft White (#F5F5F5) chamfered octagonal hardware frame with top-right cutout:
+    //    M20 8 H38 V15 H23 L15 23 V41 L23 49 H41 L49 41 V26 H56 V44 L44 56 H20 L8 44 V20 Z
+    let in_outer_oct = dx <= 24.0 && dy <= 24.0 && (dx + dy) <= 36.0;
+    let in_tr_cutout = sx > 38.0 && sy < 26.0;
+    if in_outer_oct && !in_inner_well && !in_tr_cutout {
+        rgb = SOFT_WHITE;
+    }
+
+    // 4. Halftone pixel-matrix top-right corner (exact 4x4 SVG cells -> 2x2 px at 32x32)
+    if let Some((tile_rgb, tile_alpha)) = sample_halftone_corner(sx, sy, active) {
+        rgb = lerp_rgb(rgb, tile_rgb, tile_alpha);
+    }
+
+    // 5. Central Electric Cyan (#50EBFF) Delta Aperture:
+    //    Idle:   open chevron Λ (M32 20 L43 41 H37 L32 31 L27 41 H21 Z)
+    //    Active: closed overclocked delta Δ with inner slit
+    //            (M32 19 L44 42 H20 Z minus M32 30 L28.5 37 H35.5 Z)
+    let in_center_core = if active {
+        point_in_triangle(sx, sy, (32.0, 19.0), (44.0, 42.0), (20.0, 42.0))
+            && !point_in_triangle(sx, sy, (32.0, 30.0), (28.5, 37.0), (35.5, 37.0))
+    } else {
+        point_in_triangle(sx, sy, (32.0, 20.0), (43.0, 41.0), (21.0, 41.0))
+            && !point_in_triangle(sx, sy, (32.0, 31.0), (37.0, 41.0), (27.0, 41.0))
+    };
+    if in_center_core {
+        rgb = ELECTRIC_CYAN;
+    }
+
+    (rgb.0, rgb.1, rgb.2, 1.0)
+}
+
+fn sample_halftone_corner(sx: f32, sy: f32, active: bool) -> Option<((f32, f32, f32), f32)> {
+    // Primary diagonal row of 4 tiles along the chamfered top-right edge
+    let on_neutral_diag = in_rect(sx, sy, 40.0, 8.0, 4.0, 4.0)
+        || in_rect(sx, sy, 44.0, 12.0, 4.0, 4.0)
+        || in_rect(sx, sy, 48.0, 16.0, 4.0, 4.0)
+        || in_rect(sx, sy, 52.0, 20.0, 4.0, 4.0);
+    if on_neutral_diag {
+        return Some((if active { ELECTRIC_CYAN } else { STEEL_GRAY }, 1.0));
+    }
+
+    // Upper-right Electric Cyan accent tiles (lit in both Idle and Boost Active)
+    if in_rect(sx, sy, 48.0, 8.0, 4.0, 4.0) || in_rect(sx, sy, 52.0, 12.0, 4.0, 4.0) {
+        return Some((ELECTRIC_CYAN, 1.0));
+    }
+
+    // Inner matrix bridge tile
+    if in_rect(sx, sy, 40.0, 16.0, 4.0, 4.0) {
+        return if active {
+            Some((ELECTRIC_CYAN, 0.55))
+        } else {
+            Some((GRAPHITE_NAVY, 1.0))
+        };
+    }
+
+    None
+}
+
+/// Renders the 32x32 top-down premultiplied BGRA pixel buffer for the Win32 tray
+/// badge using 4x4 supersampling (16 samples/pixel) over the 64x64 SVG geometry.
+fn render_badge_pixels(active: bool) -> Vec<u8> {
+    const SS: usize = 4;
+    const INV_SAMPLES: f32 = 1.0 / (SS * SS) as f32;
+
+    let mut pixels = vec![0u8; ICON_USIZE * ICON_USIZE * 4];
 
     for y in 0..ICON_USIZE {
         for x in 0..ICON_USIZE {
-            let fx = x as f32 + 0.5;
-            let fy = y as f32 + 0.5;
+            let mut sum_r = 0.0f32;
+            let mut sum_g = 0.0f32;
+            let mut sum_b = 0.0f32;
+            let mut sum_a = 0.0f32;
 
-            // Sharp technical rounded-square badge: [1..31, 1..31], radius 5.0
-            let sdf = rounded_box_sdf(fx - 16.0, fy - 16.0, 14.5, 14.5, 5.0);
-            let badge_alpha = clamp01(0.5 - sdf);
-            if badge_alpha <= 0.0 {
-                continue;
-            }
-
-            let mut rgb = CARBON_BLACK;
-
-            // Subtle radial Electric Cyan ambient lift inside the active badge
-            if active && sdf < -border_width {
-                let dx = fx - 16.0;
-                let dy = fy - 16.0;
-                let dist = (dx * dx + dy * dy).sqrt();
-                let glow = clamp01(1.0 - dist / 14.0) * 0.22;
-                rgb = lerp_rgb(rgb, ELECTRIC_CYAN, glow);
-            }
-
-            // Crisp modular 4x4 pixel-block mark on exact even-aligned bounds [8..24)
-            // (4x4 px per cell -> exact 2x2 px blocks when Windows renders at 16x16)
-            if (8..24).contains(&x) && (8..24).contains(&y) {
-                let gx = (x - 8) / 4;
-                let gy = (y - 8) / 4;
-                match PIXEL_MARK_GRID[gy][gx] {
-                    CellKind::Empty => {}
-                    CellKind::Primary => {
-                        rgb = if active { ELECTRIC_CYAN } else { SOFT_WHITE };
-                    }
-                    CellKind::Core => {
-                        rgb = if active { CYAN_CORE_GLINT } else { SOFT_WHITE };
-                    }
-                    CellKind::Accent => {
-                        rgb = if active { ELECTRIC_CYAN } else { STEEL_GRAY };
-                    }
-                    CellKind::Substrate => {
-                        rgb = GRAPHITE_NAVY;
-                    }
+            for sub_y in 0..SS {
+                let sy = (y as f32 + (sub_y as f32 + 0.5) / SS as f32) * 2.0;
+                for sub_x in 0..SS {
+                    let sx = (x as f32 + (sub_x as f32 + 0.5) / SS as f32) * 2.0;
+                    let (r, g, b, a) = sample_prism_grid_core(sx, sy, active);
+                    // Accumulate premultiplied RGB + coverage alpha
+                    sum_r += r * a;
+                    sum_g += g * a;
+                    sum_b += b * a;
+                    sum_a += a;
                 }
             }
 
-            // Perimeter border band (rendered cleanly around the badge edge)
-            if sdf > -border_width {
-                let border_mix = clamp01((sdf + border_width) / 1.0);
-                rgb = lerp_rgb(rgb, border_color, border_mix);
-            }
-
             let idx = (y * ICON_USIZE + x) * 4;
-            let a = (badge_alpha * 255.0).round().clamp(0.0, 255.0) as u8;
-            let premul = a as f32 / 255.0;
-            // Windows 32-bit DIBSection expects BGRA
-            pixels[idx] = (rgb.2 * premul).round().clamp(0.0, 255.0) as u8;
-            pixels[idx + 1] = (rgb.1 * premul).round().clamp(0.0, 255.0) as u8;
-            pixels[idx + 2] = (rgb.0 * premul).round().clamp(0.0, 255.0) as u8;
+            let a = (sum_a * INV_SAMPLES * 255.0).round().clamp(0.0, 255.0) as u8;
+            // Windows 32-bit DIBSection expects premultiplied BGRA
+            pixels[idx] = (sum_b * INV_SAMPLES).round().clamp(0.0, 255.0) as u8;
+            pixels[idx + 1] = (sum_g * INV_SAMPLES).round().clamp(0.0, 255.0) as u8;
+            pixels[idx + 2] = (sum_r * INV_SAMPLES).round().clamp(0.0, 255.0) as u8;
             pixels[idx + 3] = a;
         }
     }
@@ -221,6 +267,11 @@ fn create_badge_icon(active: bool) -> Result<HICON, Error> {
     }
 }
 
+#[inline]
+fn in_rect(x: f32, y: f32, rx: f32, ry: f32, rw: f32, rh: f32) -> bool {
+    x >= rx && x < rx + rw && y >= ry && y < ry + rh
+}
+
 fn rounded_box_sdf(px: f32, py: f32, bx: f32, by: f32, r: f32) -> f32 {
     let qx = px.abs() - bx + r;
     let qy = py.abs() - by + r;
@@ -229,9 +280,22 @@ fn rounded_box_sdf(px: f32, py: f32, bx: f32, by: f32, r: f32) -> f32 {
     (out_x * out_x + out_y * out_y).sqrt() + qx.max(qy).min(0.0) - r
 }
 
-#[inline]
-fn clamp01(v: f32) -> f32 {
-    v.clamp(0.0, 1.0)
+fn point_in_triangle(
+    px: f32,
+    py: f32,
+    a: (f32, f32),
+    b: (f32, f32),
+    c: (f32, f32),
+) -> bool {
+    let sign = |p1: (f32, f32), p2: (f32, f32), p3: (f32, f32)| -> f32 {
+        (p1.0 - p3.0) * (p2.1 - p3.1) - (p2.0 - p3.0) * (p1.1 - p3.1)
+    };
+    let d1 = sign((px, py), a, b);
+    let d2 = sign((px, py), b, c);
+    let d3 = sign((px, py), c, a);
+    let has_neg = (d1 < 0.0) || (d2 < 0.0) || (d3 < 0.0);
+    let has_pos = (d1 > 0.0) || (d2 > 0.0) || (d3 > 0.0);
+    !(has_neg && has_pos)
 }
 
 #[inline]
@@ -263,31 +327,44 @@ mod tests {
     }
 
     #[test]
-    fn pixel_block_palette_matches_carbon_navy_white_and_electric_cyan() {
+    fn prism_grid_core_matches_palette_and_open_chevron_vs_closed_delta() {
         let idle = render_badge_pixels(false);
         let active = render_badge_pixels(true);
 
-        // Corner outside rounded badge is fully transparent
+        // Rounded outer corner is fully transparent
         assert_eq!(pixel_rgba(&idle, 0, 0).3, 0);
         assert_eq!(pixel_rgba(&active, 0, 0).3, 0);
 
-        // Carbon Black (#0D0D0D) background cell at grid (0,0) -> px (9, 9)
-        assert_eq!(pixel_rgba(&idle, 9, 9), (13, 13, 13, 255));
+        // Outer badge perimeter ring at top center (16, 0):
+        // Subtle Graphite Navy border when Idle vs Electric Cyan (#50EBFF) when Boost Active
+        assert_eq!(pixel_rgba(&idle, 16, 0), (38, 51, 69, 255));
+        assert_eq!(pixel_rgba(&active, 16, 0), (80, 235, 255, 255));
 
-        // Primary modular mark cell at grid (1,0) -> px (13, 9):
-        // Soft White (#F5F5F5) when Idle, Electric Cyan (#50EBFF) when Boost Active
-        assert_eq!(pixel_rgba(&idle, 13, 9), (245, 245, 245, 255));
-        assert_eq!(pixel_rgba(&active, 13, 9), (80, 235, 255, 255));
+        // Carbon Black (#0D0D0D) badge interior outside chamfered octagon at (5, 5)
+        assert_eq!(pixel_rgba(&idle, 5, 5), (13, 13, 13, 255));
 
-        // Subtle Graphite Navy (#1C2633) substrate tile at grid (2,2) -> px (17, 17)
-        assert_eq!(pixel_rgba(&idle, 17, 17), (28, 38, 51, 255));
+        // Soft White (#F5F5F5) chamfered octagonal hardware frame on left wall at (5, 16)
+        assert_eq!(pixel_rgba(&idle, 5, 16), (245, 245, 245, 255));
+        assert_eq!(pixel_rgba(&active, 5, 16), (245, 245, 245, 255));
 
-        // Detached bottom-right accent tile at grid (3,3) -> px (21, 21):
-        // Steel Gray (#7A7A7A) when Idle, Electric Cyan (#50EBFF) when Active
-        assert_eq!(pixel_rgba(&idle, 21, 21), (122, 122, 122, 255));
-        assert_eq!(pixel_rgba(&active, 21, 21), (80, 235, 255, 255));
+        // Top-right halftone corner tile (40..44, 8..12) -> px (20, 4):
+        // Steel Gray (#7A7A7A) when Idle vs Electric Cyan (#50EBFF) when Boost Active
+        assert_eq!(pixel_rgba(&idle, 20, 4), (122, 122, 122, 255));
+        assert_eq!(pixel_rgba(&active, 20, 4), (80, 235, 255, 255));
 
-        // Active top perimeter edge at (16, 2) glows Electric Cyan (#50EBFF)
-        assert_eq!(pixel_rgba(&active, 16, 2), (80, 235, 255, 255));
+        // Upper-right Electric Cyan halftone accent tile (48..52, 8..12) -> px (24, 4):
+        assert_eq!(pixel_rgba(&idle, 24, 4), (80, 235, 255, 255));
+        assert_eq!(pixel_rgba(&active, 24, 4), (80, 235, 255, 255));
+
+        // Central chevron/delta upper body at (16, 13): Electric Cyan (#50EBFF) in both states
+        assert_eq!(pixel_rgba(&idle, 16, 13), (80, 235, 255, 255));
+        assert_eq!(pixel_rgba(&active, 16, 13), (80, 235, 255, 255));
+
+        // Key Idle vs Active distinction at bottom center of core (16, 19) [SVG y=38..40]:
+        // Idle has an OPEN chevron Λ (dark inner well), while Active closes the Δ crossbar in #50EBFF!
+        let idle_bottom = pixel_rgba(&idle, 16, 19);
+        assert_ne!(idle_bottom, (80, 235, 255, 255));
+        assert!(idle_bottom.2 < 60 && idle_bottom.3 == 255);
+        assert_eq!(pixel_rgba(&active, 16, 19), (80, 235, 255, 255));
     }
 }

@@ -65,7 +65,7 @@ export function AppShell({
         {/* Left: Brand Identity + Horizontal Navigation */}
         <div className="flex h-full items-center gap-6 min-w-0">
           <div className="flex items-center gap-2.5 shrink-0">
-            <BrandMark active={boostActive} size={26} />
+            <BrandMark active={boostActive} size={28} />
             <div className="flex items-baseline gap-2">
               <span className="text-[15px] font-medium tracking-[-0.02em] text-[#F5F5F5]">
                 AlphesBoots

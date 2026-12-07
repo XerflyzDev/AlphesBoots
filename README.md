@@ -9,7 +9,7 @@ Lightweight, reversible, anti-cheat-safe Windows gaming booster packaged as a **
 
 ## Quick Start (Portable)
 
-Download `AlphesBoots-v0.1.1-windows-x64-portable.zip` (or use `dist-portable/AlphesBoots.exe`):
+Download `AlphesBoots-v0.1.2-windows-x64-portable.zip` (or use `dist-portable/AlphesBoots.exe`):
 
 1. Double-click **`AlphesBoots.exe`**. It automatically starts the lightweight background tray daemon (`AlphesBoots.exe --tray`) and opens the dashboard.
 2. Press **`Ctrl+Alt+B`** (or click **Boost ON / OFF** in the dashboard or system tray menu).
@@ -33,7 +33,7 @@ Download `AlphesBoots-v0.1.1-windows-x64-portable.zip` (or use `dist-portable/Al
 
 ## Sharing With Friends
 
-Share `AlphesBoots-v0.1.1-windows-x64-portable.zip` (or just `AlphesBoots.exe` + `README.txt`):
+Share `AlphesBoots-v0.1.2-windows-x64-portable.zip` (or just `AlphesBoots.exe` + `README.txt`):
 
 - **Windows SmartScreen**: Because this portable build is unsigned, Windows Defender SmartScreen may display *"Windows protected your PC"* on first run. Click **More info → Run anyway**.
 - **WebView2 Runtime**: Preinstalled on Windows 11 (and most updated Windows 10 systems). Used only while the dashboard window is open and completely torn down when closed.
@@ -42,7 +42,7 @@ Share `AlphesBoots-v0.1.1-windows-x64-portable.zip` (or just `AlphesBoots.exe` +
 
 - `crates/alphes-ipc` — Shared Named Pipe (`\\.\pipe\AlphesBoots.Control.v1`) newline-delimited JSON contract.
 - `crates/alphes-core` — Orchestrator FSM, atomic journal + `REG_OPTION_VOLATILE` boot sentinel, immutable denylist (including `alphesboots.exe`), 4 vetted Win32 tweaks, and read-only Setup Advisor.
-- `crates/alphes-tray` — Pure Win32 system tray library (`alphes_tray`) + optional standalone binary: `RegisterHotKey`, WASAPI audio session guard, Carbon/Cyan modular pixel-block tray icons, and hardened Named Pipe server.
+- `crates/alphes-tray` — Pure Win32 system tray library (`alphes_tray`) + optional standalone binary: `RegisterHotKey`, WASAPI audio session guard, **Concept 05 — Prism Grid Core** (`Λ` Idle / `Δ` Active) tray icons, and hardened Named Pipe server.
 - `apps/alphes-ui` — Unified single-file `AlphesBoots.exe` combining `alphes_tray` (`--tray` mode) with the ephemeral Tauri v2 + React + TypeScript + Tailwind v4 dashboard (`--ui` / default mode).
 
 ## Building From Source
